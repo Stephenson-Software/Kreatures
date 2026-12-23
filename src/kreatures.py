@@ -10,6 +10,15 @@ from config.config import Config
 from usage_reporting import startUsageReporting
 
 
+def reached(milestone):
+    """Tell the arcade the player got this far; does nothing anywhere else."""
+    try:
+        import js, json
+        js.takArcade(json.dumps({"kind": "reached", "milestone": milestone}))
+    except Exception:
+        pass
+
+
 # @author Daniel McCoy Stephenson
 class Kreatures:
     def __init__(self):
@@ -21,6 +30,7 @@ class Kreatures:
 
         print("What would you like to name your kreature?")
         self.creatureName = input("> ")
+        reached("named-kreature")
         self.playerCreature = LivingEntity(
             self.creatureName, self.config.entityLogMaxSize
         )
@@ -251,6 +261,7 @@ class Kreatures:
                 self.environment.entities.remove(new_player)
             self.environment.entities.insert(0, new_player)
             self.running = True  # Continue the game
+            reached("continued-as-child")
             return True
 
         return False
@@ -384,11 +395,14 @@ class Kreatures:
             
             time.sleep(self.config.tickLength)
             self.tick += 1
+            if self.tick == self.config.earlyGameGracePeriod:
+                reached("outlived-protection")
             if self.tick >= self.config.maxTicks:
                 print("Maximum iterations reached.")
                 self.running = False
                 break
 
+        reached("story-finished")
         input("[CONTINUE]")
 
         self.printSummary()

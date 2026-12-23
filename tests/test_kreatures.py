@@ -11,7 +11,7 @@ failure means behavior changed rather than that the game is wrong.
 import sys
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 # Add src to path to import modules
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -507,6 +507,61 @@ class TestMonitorPerformance(KreaturesTestCase):
         self.game.tickTimes = [0.01, 0.02, 0.06]
 
         self.assertAlmostEqual(self.game.getAverageTickTime(), 0.03)
+
+
+class TestMilestones(KreaturesTestCase):
+    """The arcade milestones, each announced when it happens and not before."""
+
+    def milestones(self, ticks, answers):
+        self.game.config.maxTicks = ticks
+        with patch("kreatures.reached") as reached, patch("builtins.print"), patch(
+            "time.sleep"
+        ), patch("builtins.input", side_effect=answers), patch.object(
+            self.game, "initiateEntityActions"
+        ):
+            self.game.run()
+        return [c.args[0] for c in reached.call_args_list]
+
+    def test_naming_the_kreature(self):
+        with patch("kreatures.reached") as reached, patch("builtins.print"), patch(
+            "builtins.input", return_value="TestPlayer"
+        ):
+            from kreatures import Kreatures
+
+            Kreatures()
+        reached.assert_called_once_with("named-kreature")
+
+    def test_outliving_the_protection_comes_at_the_end_of_it(self):
+        grace = self.game.config.earlyGameGracePeriod
+        self.assertEqual(self.milestones(grace - 1, [""]), ["story-finished"])
+        self.game.tick = 0
+        self.game.running = True
+        self.assertEqual(
+            self.milestones(grace, [""]), ["outlived-protection", "story-finished"]
+        )
+
+    def test_continuing_as_a_child(self):
+        self.addChildToWorld("Barry")
+        with patch("kreatures.reached") as reached, patch("builtins.print"):
+            with patch("builtins.input", return_value="n"):
+                self.game.continueAsChild()
+            reached.assert_not_called()
+            with patch("builtins.input", return_value="y"):
+                self.game.continueAsChild()
+        reached.assert_called_once_with("continued-as-child")
+
+    def test_reached_tells_the_page_and_never_raises(self):
+        from kreatures import reached
+
+        js = Mock()
+        with patch.dict(sys.modules, {"js": js}):
+            reached("story-finished")
+            js.takArcade.assert_called_once_with(
+                '{"kind": "reached", "milestone": "story-finished"}'
+            )
+            js.takArcade.side_effect = RuntimeError("no page")
+            reached("story-finished")
+        reached("story-finished")
 
 
 if __name__ == "__main__":
