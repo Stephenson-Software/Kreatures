@@ -61,12 +61,26 @@ FIRST_RUN_NOTICE = (
 )
 
 
+# Printed instead in the browser build, where the player is on a small page with
+# no files or environment to edit, and no installation ID is made.
+FIRST_RUN_NOTICE_BROWSER = (
+    "Each start is counted (program name and version only): " + DETAILS_URL + "\n"
+)
+
+
 # Printed instead on the first launch over a settings.json that already turns
 # reporting off under another spelling (see hasNearMissOptOut).
 FIRST_RUN_NOTICE_OFF_BY_SETTINGS = (
     'Usage reporting is off (settings.json), and "usage_reporting": {"enabled": false} '
     "was written to src/config/settings.json so it stays off. Details: " + DETAILS_URL
 )
+
+
+def firstRunNotice():
+    """The notice that reporting is on, in the form that fits where this runs."""
+    if sys.platform == "emscripten":
+        return FIRST_RUN_NOTICE_BROWSER
+    return FIRST_RUN_NOTICE
 
 
 def defaultSettings(enabled=True):
@@ -197,7 +211,10 @@ def loadSettings(settingsFile=SETTINGS_FILE, log=print):
     # A near-miss opt-out is recorded as the real switch, off, so the notice
     # never claims reporting is on and later launches read it directly.
     settings[SETTINGS_SECTION] = defaultSettings(enabled=not nearMissOptOut)
-    log(FIRST_RUN_NOTICE_OFF_BY_SETTINGS if nearMissOptOut else FIRST_RUN_NOTICE)
+    if nearMissOptOut:
+        log(FIRST_RUN_NOTICE_OFF_BY_SETTINGS)
+    else:
+        log(firstRunNotice())
     try:
         with open(settingsFile, "w") as f:
             json.dump(settings, f, indent=2)

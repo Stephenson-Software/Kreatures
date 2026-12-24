@@ -21,6 +21,7 @@ from usage_reporting import (  # noqa: E402
     DEFAULT_ENDPOINT,
     DEFAULT_KEY,
     FIRST_RUN_NOTICE,
+    FIRST_RUN_NOTICE_BROWSER,
     FIRST_RUN_NOTICE_OFF_BY_SETTINGS,
     SETTINGS_FILE,
     buildClient,
@@ -105,6 +106,17 @@ class TestSettings(UsageReportingTestCase):
 
         self.assertEqual(section, secondRun)
         self.assertEqual([], self.logged, "the notice must not be shown twice")
+
+    def test_the_browser_build_shows_a_short_notice(self):
+        with mock.patch.object(usage_reporting.sys, "platform", "emscripten"):
+            section = loadSettings(self.settingsFile, self.log)
+        self.assertTrue(section["enabled"])
+        self.assertEqual([FIRST_RUN_NOTICE_BROWSER], self.logged)
+        self.assertLess(len(FIRST_RUN_NOTICE_BROWSER), 110)
+        self.assertIn("counted", FIRST_RUN_NOTICE_BROWSER)
+        self.assertIn(usage_reporting.DETAILS_URL, FIRST_RUN_NOTICE_BROWSER)
+        # No installation ID is made in the browser, so none is claimed.
+        self.assertNotIn("installation ID", FIRST_RUN_NOTICE_BROWSER)
 
     def test_notice_names_the_program_the_service_the_opt_outs_and_the_details(self):
         self.assertIn("Kreatures sends a startup event", FIRST_RUN_NOTICE)
